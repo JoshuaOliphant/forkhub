@@ -5,21 +5,15 @@ from __future__ import annotations
 
 import os
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from forkhub.mcp_preview_queries import PreviewQueries
 
 # This personal development spike has no OAuth or tenant authorization.
 # Keep it on loopback; do NOT expose through a public tunnel.
-mcp = FastMCP(
-    "forkhub-intelligence-preview",
-    host="127.0.0.1",
-    port=8765,
-    stateless_http=True,
-    json_response=True,
-)
-READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+mcp = MCPServer("forkhub-intelligence-preview")
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 
 
 def _queries() -> PreviewQueries:
@@ -51,4 +45,10 @@ async def list_cached_signals(repository: str, min_significance: int = 5, limit:
 if __name__ == "__main__":
     # Validate configuration before opening the HTTP server.
     _queries()
-    mcp.run(transport="streamable-http")
+    mcp.run(
+        transport="streamable-http",
+        host="127.0.0.1",
+        port=8765,
+        stateless_http=True,
+        json_response=True,
+    )

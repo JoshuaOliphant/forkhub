@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import httpx
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.server import Settings as FastMCPSettings
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.server import Settings as MCPServerSettings
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
@@ -79,19 +79,11 @@ def create_worker_app(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> Starlette:
-    FastMCPSettings.model_rebuild()
-    server = FastMCP(
-        "forkhub",
-        log_level="WARNING",
-        stateless_http=True,
-        json_response=True,
-        transport_security=TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            allowed_hosts=[settings.hostname],
-            allowed_origins=["https://" + settings.hostname],
-        ),
+    MCPServerSettings.model_rebuild()
+    server = MCPServer("forkhub", log_level="WARNING")
+    annotations = ToolAnnotations(
+        read_only_hint=True, destructive_hint=False, open_world_hint=False
     )
-    annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
     @server.tool(annotations=annotations)
     async def list_tracked_repositories(limit: int = 20) -> dict:
@@ -113,7 +105,15 @@ def create_worker_app(
         require_access_identity()
         return await reader.list_cached_signals(repository, min_significance, limit)
 
-    app = server.streamable_http_app()
+    app = server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=[settings.hostname],
+            allowed_origins=["https://" + settings.hostname],
+        ),
+    )
     app.add_middleware(
         AccessAssertionMiddleware,
         verifier=AccessAssertionVerifier(settings.policy, transport=transport),

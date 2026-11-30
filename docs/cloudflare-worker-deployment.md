@@ -62,7 +62,7 @@ Use the checked-in compatibility date and lockfile. Earlier Python Workers
 runtime dates can resolve a different Python/Pyodide version and dependency
 set. The entry point creates a fresh stateless MCP application for each
 request because Workers starts the ASGI lifespan per request. Reusing one
-FastMCP session manager across those lifespans fails on subsequent requests.
+MCP session manager across those lifespans fails on subsequent requests.
 
 Configuration requires these values:
 
