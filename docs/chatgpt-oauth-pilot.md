@@ -40,10 +40,10 @@ Never commit credentials. Configure secret values in the deployment's secret
 manager; use HTTPS for issuer, resource and introspection. Do not log tokens.
 
 Run the pilot on loopback behind a configured HTTPS ingress, using the
-v1 SDK currently used by the local preview:
+v2 SDK currently used by the local preview:
 
 ```bash
-uv run --with 'mcp>=1.28,<2' python examples/chatgpt_mcp_oauth_pilot.py
+uv run --with 'mcp>=2.3,<3' python examples/chatgpt_mcp_oauth_pilot.py
 ```
 
 The local service listens on `127.0.0.1:8766/mcp`; the proxy presents
@@ -97,10 +97,10 @@ end-to-end connection from unit tests alone.
 Issue #51 remains a separate data-quality blocker: a partial refresh
 currently overwrites the last complete relationship snapshot.
 
-The MCP SDK is an explicit development/test dependency (`mcp>=1.30,<2`)
+The MCP SDK is an explicit development/test dependency (`mcp>=2.3,<3`)
 in `pyproject.toml`, not a transitive dependency. The pilot sets
 `AuthSettings(validate_token_resource=True)`, which requires mcp 1.30 or
-later. Pydantic 2.12+ is
+later; the server is built with the v2 `MCPServer` API. Pydantic 2.12+ is
 required for `UrlConstraints(preserve_empty_path=True)`. The pilot uses
 that constraint to publish a bare-origin issuer without adding a slash,
 while keeping the exact IdP-published `iss` comparison. HTTP-level tests

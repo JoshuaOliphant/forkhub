@@ -13,7 +13,7 @@ import httpx
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import AnyHttpUrl, TypeAdapter, UrlConstraints
 
@@ -110,7 +110,7 @@ class IntrospectionVerifier(TokenVerifier):
         )
 
 
-def create_server(settings: PilotSettings) -> FastMCP:
+def create_server(settings: PilotSettings) -> MCPServer:
     """Construct authenticated MCP endpoints without user-controlled account selection."""
     reader = PreviewQueries(settings.database_path, settings.github_username)
     # Preserve the IdP's exact RFC 8414 issuer, including an absent trailing slash.
@@ -118,12 +118,8 @@ def create_server(settings: PilotSettings) -> FastMCP:
     issuer_url = TypeAdapter(
         Annotated[AnyHttpUrl, UrlConstraints(preserve_empty_path=True)]
     ).validate_python(settings.issuer)
-    mcp = FastMCP(
+    mcp = MCPServer(
         "forkhub-oauth-pilot",
-        host="127.0.0.1",
-        port=8766,
-        stateless_http=True,
-        json_response=True,
         token_verifier=IntrospectionVerifier(settings),
         auth=AuthSettings(
             issuer_url=issuer_url,
@@ -132,7 +128,7 @@ def create_server(settings: PilotSettings) -> FastMCP:
             validate_token_resource=True,
         ),
     )
-    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+    read_only = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 
     def require_user() -> None:
         access = get_access_token()
@@ -165,4 +161,10 @@ def create_server(settings: PilotSettings) -> FastMCP:
 
 
 if __name__ == "__main__":
-    create_server(PilotSettings.from_env()).run(transport="streamable-http")
+    create_server(PilotSettings.from_env()).run(
+        transport="streamable-http",
+        host="127.0.0.1",
+        port=8766,
+        stateless_http=True,
+        json_response=True,
+    )

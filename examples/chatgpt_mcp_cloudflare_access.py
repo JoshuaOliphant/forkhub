@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import uvicorn
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from forkhub.mcp_cloudflare_access import (
@@ -62,14 +62,10 @@ def create_app(
     settings: AccessSettings, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> Starlette:
     reader = PreviewQueries(settings.database_path, settings.github_username)
-    server = FastMCP(
-        "forkhub-cloudflare-access-pilot",
-        host="127.0.0.1",
-        port=8767,
-        stateless_http=True,
-        json_response=True,
+    server = MCPServer("forkhub-cloudflare-access-pilot")
+    annotations = ToolAnnotations(
+        read_only_hint=True, destructive_hint=False, open_world_hint=False
     )
-    annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
     @server.tool(annotations=annotations)
     async def list_tracked_repositories(limit: int = 20) -> dict:
@@ -91,7 +87,7 @@ def create_app(
         require_access_identity()
         return reader.list_cached_signals(repository, min_significance, limit)
 
-    app = server.streamable_http_app()
+    app = server.streamable_http_app(stateless_http=True, json_response=True, host="127.0.0.1")
     app.add_middleware(
         AccessAssertionMiddleware,
         verifier=AccessAssertionVerifier(settings.policy, transport=transport),

@@ -20,15 +20,15 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "pydantic>=2.12,<3",
+    "pydantic>=2.14.4,<3",
     "pydantic-settings>=2.14.2,<3",
     "typer>=0.15,<1",
     "rich>=13.9,<14",
     "githubkit>=0.12,<1",
     "sentence-transformers>=5.6,<6",
-    "sqlite-vec>=0.1.6,<1",
+    "sqlite-vec>=0.1.9,<1",
     "aiosqlite>=0.22.1",
-    "python-dotenv>=1.2.2",
+    "python-dotenv>=1.2.4",
     "fastapi>=0.137.2",
     "uvicorn[standard]>=0.41.0",
     "jinja2>=3.1.6",
@@ -36,8 +36,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-claude = ["claude-agent-sdk>=0.2.121"]
-mcp = ["mcp>=1.30,<2"]
+claude = ["claude-agent-sdk>=0.2.189"]
+mcp = ["mcp>=2.3,<3"]
 
 [project.scripts]
 forkhub = "forkhub.cli.app:app"
@@ -62,7 +62,7 @@ dev = [
     "respx>=0.22,<1",
     "ruff>=0.9,<1",
     "ty>=0.0.24",
-    "claude-agent-sdk>=0.2.121",
+    "claude-agent-sdk>=0.2.189",
 ]
 otel = [
     "opentelemetry-exporter-otlp-proto-http>=1.42.1",
