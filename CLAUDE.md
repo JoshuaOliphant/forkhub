@@ -16,7 +16,7 @@ uv run forkhub <command>         # Run CLI
 uv run forkhub web               # Serve the Explore web UI (FastAPI → http://127.0.0.1:8000)
 
 # Testing
-uv run pytest                    # Run all tests (590 tests)
+uv run pytest                    # Run all tests
 uv run pytest tests/test_foo.py  # Single file
 uv run pytest -k "test_name"    # Single test by name
 uv run pytest -x                # Stop on first failure
@@ -38,8 +38,8 @@ uv run ty check                 # Type check (Astral's ty)
 ```
 src/forkhub/
 ├── __init__.py          # ForkHub class (public API entry point)
-├── models.py            # 18 Pydantic models + 3 StrEnums
-├── interfaces.py        # 3 @runtime_checkable Protocols
+├── models.py            # Pydantic models + StrEnums
+├── interfaces.py        # @runtime_checkable Protocols (extension points)
 ├── database.py          # Async SQLite + sqlite-vec
 ├── config.py            # Pydantic Settings (TOML + env vars)
 ├── providers/
@@ -54,13 +54,13 @@ src/forkhub/
 │   ├── cluster.py       # Cosine-similarity clustering
 │   └── digest.py        # Signal filtering, digest generation/delivery
 ├── agent/
-│   ├── tools.py         # 7 custom MCP tools via create_tools() factory
+│   ├── tools.py         # Custom MCP tools via create_tools() factory
 │   ├── prompts.py       # System prompts for coordinator + subagents
 │   ├── agents.py        # diff_analyst, digest_writer AgentDefinitions
 │   ├── hooks.py         # Cost tracker + rate limit guard hooks
 │   └── runner.py        # ClaudeAnalyzer (Analyzer protocol, batching)
 ├── cli/
-│   ├── app.py           # Root Typer app (12 commands)
+│   ├── app.py           # Root Typer app (commands + sub-apps)
 │   ├── helpers.py       # async_command decorator, get_services()
 │   ├── formatting.py    # Rich tables, panels, significance bars
 │   └── *_cmd.py         # One module per command group
@@ -164,20 +164,14 @@ Pydantic Settings `**kwargs` override env vars. The `_merge_env_over_toml()` fun
 - Keep CLI layer thin — it should only parse args, call library services, and format output with Rich
 - Use ETag caching for GitHub API conditional requests to minimize rate limit usage
 - Track HEAD SHA per fork to skip unchanged forks during sync
-- Use real stubs (protocol-conforming classes) in tests, never `unittest.mock`
-- Use shared stubs from `tests/stubs.py` and fixtures from `tests/conftest.py` — don't duplicate
-- Check existing tests before adding new ones — parameterize or extend instead of duplicating
 - All files start with 2-line `ABOUTME:` comments
 
 ## Don'ts
 
-- Don't use `unittest.mock` — write real stub classes that conform to Protocols
 - Don't put business logic in CLI commands — keep them as thin `_impl()` + wrapper pairs
 - Don't pass `**toml_data` directly to Pydantic Settings constructors — use `_merge_env_over_toml()`
 - Don't assume sqlite-vec is available — always gate on `db.vec_enabled`
 - Don't use `claude-ai` or `anthropic` for agent features — the package is `claude-agent-sdk`
-- Don't define local StubGitProvider, db fixtures, or factory helpers in test files — import from `tests/stubs.py` and `tests/conftest.py`
-- Don't add tests that overlap with existing ones — search test files first, then parameterize or extend
 
 ## Testing
 
@@ -187,10 +181,10 @@ Test conventions:
 - **respx** for mocking HTTP in GitHub provider tests
 - **Shared stubs** in `tests/stubs.py` — `StubGitProvider`, `StubNotificationBackend`, `StubEmbeddingProvider`, and factory helpers (`make_tracked_repo`, `make_fork`, etc.)
 - **Shared fixtures** in `tests/conftest.py` — `db`, `provider`, `backend`, `embedding_provider`, `repo_in_db`, `fork_in_db`
-- **Real stubs** only — no `unittest.mock` patching
+- **Real stubs** only (protocol-conforming classes), no `unittest.mock`; import them from `tests/stubs.py` and `tests/conftest.py` rather than defining local copies
 - **Integration tests** marked `@pytest.mark.integration` — require real DB, may need API keys
 - **Slow tests** marked `@pytest.mark.slow` — e.g., model downloads
-- **Before adding tests**: always check existing test files for overlapping coverage. Prefer parameterizing existing tests over adding new ones. Use `tests/stubs.py` stubs instead of defining local copies
+- **Before adding tests**: search the test files for overlapping coverage, and parameterize or extend an existing test instead of adding a near-duplicate
 
 ### Coverage policy: 100% required
 
@@ -210,7 +204,7 @@ into every Claude Code session.
 
 ## Non-Interactive Shell Commands
 
-**ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.
+Use non-interactive flags with file operations, because a confirmation prompt hangs the session.
 
 Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
 
@@ -233,34 +227,27 @@ Other commands that may prompt:
 
 ## Issue Tracking
 
-This project uses **GitHub Issues** for issue tracking.
+Issues live in Linear: team `OLI`, project `Claude plugins`, label `repo:forkhub`. Pull requests stay on GitHub. Commands and records are in `docs/agents/issue-tracker.md`.
 
-Browse open issues: https://github.com/JoshuaOliphant/forkhub/issues
-
-Historical note: This project previously used beads for local issue tracking.
-See `docs/beads-migration.md` for the migration map from bead IDs to GitHub issue numbers.
+Historical note: issues before 2026-12-22 were GitHub Issues, and before that beads.
+See `docs/beads-migration.md` for the map from bead IDs to GitHub issue numbers.
 
 ## Session Completion
 
-**When ending a work session**, complete ALL steps below. Work is NOT complete until `git push` succeeds.
+Work isn't finished until it is pushed, because unpushed commits are stranded on one machine. When ending a work session:
 
-1. **File issues for remaining work** — Create GitHub issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) — Tests, linters, builds
-3. **Push to remote** — This is mandatory:
-   ```bash
-   git pull --rebase
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-4. **Clean up** — Clear stashes, prune remote branches
-5. **Verify** — All changes committed AND pushed
-6. **Hand off** — Provide context for next session
+1. File issues for anything that needs follow-up.
+2. If code changed, run the quality gates (tests, linters, builds).
+3. Push: `git pull --rebase`, then `git push`; `git status` should show the branch up to date with origin. Push it yourself rather than handing the push back to the user, and if the push fails, resolve the cause and retry.
+4. Clean up what this session created: its own stashes and merged branches. Leave other stashes and branches alone.
+5. Hand off: a short note of what changed and what is left.
 
-**Critical rules:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing — that leaves work stranded locally
-- NEVER say "ready to push when you are" — YOU must push
-- If push fails, resolve and retry until it succeeds
+## Agent skills
+
+- Tests and verification: `docs/agents/testing.md`; run `uv run python scripts/verify.py`.
+- Acceptance mappings: `docs/agents/acceptance.md` retains open and closed issue rows.
+- Issue tracking and rulings: `docs/agents/issue-tracker.md`.
+- Observability: `docs/agents/observability.md` records the existing stack and health limits.
 
 ## Spec
 
