@@ -52,7 +52,7 @@ def check_acceptance(text: str, results: dict[str, bool]) -> list[str]:
     checked = []
     for issue, criterion, node in acceptance_rows(text):
         label = f"{issue} {criterion}"
-        if re.fullmatch(r"superseded by #\d+", node):
+        if re.fullmatch(r"superseded by (#|OLI-)\d+", node):
             checked.append(f"{label}: retired ({node})")
             continue
         if node not in results:
@@ -69,7 +69,9 @@ def cache_freshness(text: str, comments: list[dict]) -> str | None:
         raise ValueError("Acceptance cache has no refresh timestamp")
     refreshed = datetime.fromisoformat(recorded[1].replace("Z", "+00:00"))
     edited = [
-        datetime.fromisoformat(comment["updated_at"].replace("Z", "+00:00"))
+        datetime.fromisoformat(
+            (comment.get("updated_at") or comment["updatedAt"]).replace("Z", "+00:00")
+        )
         for comment in comments
         if "<!-- forkhub-acceptance -->" in (comment.get("body") or "")
     ]
@@ -107,12 +109,28 @@ def fetch_remote_cache_warning(text: str, root: Path, environment: dict[str, str
     return cache_freshness(text, [comment for page in pages for comment in page])
 
 
+def linear_cache_warning(text: str, snapshot: Path | None) -> str | None:
+    """Check marked tables on Linear issues, read from a snapshot the session wrote.
+
+    Scripts cannot call the Linear connector, so the session writes
+    {"issues": [{"identifier", "comments": [{"body", "updatedAt"}]}]} and passes it.
+    """
+    cache_freshness(text, [])
+    if snapshot is None:
+        return "Linear AC-table freshness is unknown: pass --linear-snapshot <file>"
+    try:
+        issues = json.loads(snapshot.read_text())["issues"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return f"Linear AC-table freshness is unknown: cannot read snapshot {snapshot}"
+    return cache_freshness(text, [c for issue in issues for c in issue.get("comments", [])])
+
+
 def run(command: list[str], cwd: Path, environment: dict[str, str]) -> None:
     print("+ " + " ".join(command), flush=True)
     subprocess.run(command, cwd=cwd, env=environment, check=True)
 
 
-def verify(root: Path, output: Path) -> None:
+def verify(root: Path, output: Path, linear_snapshot: Path | None = None) -> None:
     environment = {**os.environ, "WRANGLER_SEND_METRICS": "false"}
     environment.pop("VIRTUAL_ENV", None)
     output.mkdir(parents=True, exist_ok=False)
@@ -226,18 +244,26 @@ def verify(root: Path, output: Path) -> None:
         raise ValueError("Worker dry-run produced no bundle files")
     for result in check_acceptance(table, read_junit_results([unit, integration])):
         print(result)
-    warning = fetch_remote_cache_warning(table, root, environment)
-    if warning:
-        print("WARNING: " + warning, flush=True)
+    for warning in (
+        fetch_remote_cache_warning(table, root, environment),
+        linear_cache_warning(table, linear_snapshot),
+    ):
+        if warning:
+            print("WARNING: " + warning, flush=True)
     print(f"Verified {measured['num_statements']} statements at 100%; artifacts: {output}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--linear-snapshot",
+        type=Path,
+        help="JSON of the forkhub Linear issues' comments, written from the Linear connector",
+    )
     args = parser.parse_args()
     output = args.output or Path(tempfile.mkdtemp(prefix="forkhub-verify-")) / "results"
-    verify(Path(__file__).resolve().parents[1], output.resolve())
+    verify(Path(__file__).resolve().parents[1], output.resolve(), args.linear_snapshot)
 
 
 if __name__ == "__main__":

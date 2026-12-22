@@ -14,6 +14,7 @@ from scripts.verify import (
     cache_freshness,
     check_acceptance,
     fetch_remote_cache_warning,
+    linear_cache_warning,
     read_junit_results,
 )
 
@@ -172,3 +173,75 @@ def test_remote_freshness_is_advisory_and_reports_unknown_state(tmp_path, capfd,
 def test_remote_freshness_cannot_hide_malformed_local_cache(tmp_path):
     with pytest.raises(ValueError, match="no refresh timestamp"):
         fetch_remote_cache_warning("", tmp_path, {"PATH": str(tmp_path)})
+
+
+def test_acceptance_retires_rows_superseded_by_linear_issue():
+    assert check_acceptance("| #12 | AC-3 | superseded by OLI-625 |", {}) == [
+        "#12 AC-3: retired (superseded by OLI-625)"
+    ]
+
+
+@pytest.mark.parametrize(
+    "snapshot,expected",
+    [
+        (None, "unknown: pass --linear-snapshot"),
+        ("missing", "unknown: cannot read"),
+        ("not JSON", "unknown: cannot read"),
+        ({"issues": [{"identifier": "OLI-1"}]}, None),
+        (
+            {"issues": [{"comments": [{"body": "x", "updatedAt": "2026-11-11T12:00:00Z"}]}]},
+            None,
+        ),
+        (
+            {
+                "issues": [
+                    {
+                        "identifier": "OLI-1",
+                        "comments": [
+                            {
+                                "body": "<!-- forkhub-acceptance -->",
+                                "updatedAt": "2026-11-09T12:00:00Z",
+                            }
+                        ],
+                    }
+                ]
+            },
+            None,
+        ),
+        (
+            {
+                "issues": [
+                    {
+                        "identifier": "OLI-1",
+                        "comments": [
+                            {
+                                "body": "<!-- forkhub-acceptance -->",
+                                "updatedAt": "2026-11-11T12:00:00Z",
+                            }
+                        ],
+                    }
+                ]
+            },
+            "predates a remote AC-table edit",
+        ),
+    ],
+    ids=["none", "missing", "invalid", "no-comments", "unmarked", "fresh", "stale"],
+)
+def test_linear_snapshot_freshness_is_advisory(tmp_path, snapshot, expected):
+    path = None
+    if snapshot is not None:
+        path = tmp_path / "linear.json"
+        if snapshot == "not JSON":
+            path.write_text("not JSON")
+        elif snapshot != "missing":
+            path.write_text(json.dumps(snapshot))
+    warning = linear_cache_warning("Cache refreshed: 2026-11-10T12:00:00Z", path)
+    if expected is None:
+        assert warning is None
+    else:
+        assert expected in warning
+
+
+def test_linear_freshness_cannot_hide_malformed_local_cache(tmp_path):
+    with pytest.raises(ValueError, match="no refresh timestamp"):
+        linear_cache_warning("", None)

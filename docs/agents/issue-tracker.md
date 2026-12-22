@@ -92,10 +92,13 @@ Rulings, review outcomes and acceptance tables belong on their issue. The bulk
 test-node cache is [acceptance.md](acceptance.md), including rows for closed issues.
 Publish tables with marker `<!-- forkhub-acceptance -->`.
 
-`scripts/verify.py` checks table freshness by reading this repo's GitHub issue
-comments only. A table on a Linear issue is not checked there, so after editing
-one, refresh the `Cache refreshed:` timestamp in acceptance.md by hand. Older
-tables stay on their GitHub issues.
+`scripts/verify.py` warns when a marked table is newer than acceptance.md's
+`Cache refreshed:` timestamp. It reads older tables from this repo's GitHub issue
+comments itself. It cannot call the Linear connector, so before running it, list
+the `repo:forkhub` issues with their comments and write them to a scratch JSON
+file, `{"issues": [{"identifier": "OLI-<n>", "comments": [{"body": ..., "updatedAt": ...}]}]}`,
+then pass `--linear-snapshot <file>`. Without one, it warns that Linear freshness is
+unknown. Write the snapshot fresh before each run.
 
 Commits and pull requests reference the owning issue (`OLI-<n>`). Do not close an
 issue or merge a pull request merely because verification passed. Production
