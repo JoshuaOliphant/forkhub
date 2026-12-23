@@ -1,13 +1,11 @@
 # Agent Instructions
 
-This project uses **GitHub Issues** for issue tracking.
-
-Browse open issues: https://github.com/JoshuaOliphant/forkhub/issues
+Issues live in Linear: team `OLI`, project `Claude plugins`, label `repo:forkhub`. See `docs/agents/issue-tracker.md`.
 
 For the full project guide (architecture, testing, patterns), see `CLAUDE.md`.
 
-Historical note: This project previously used beads for local issue tracking.
-See `docs/beads-migration.md` for the migration map from bead IDs to GitHub issue numbers.
+Historical note: issues before 2026-12-22 were GitHub Issues, and before that beads.
+See `docs/beads-migration.md` for the map from bead IDs to GitHub issue numbers.
 
 ## Agent skills
 
@@ -16,72 +14,29 @@ See `docs/beads-migration.md` for the migration map from bead IDs to GitHub issu
 - Issue tracking and rulings: `docs/agents/issue-tracker.md`.
 - Observability: `docs/agents/observability.md` records the existing stack and health limits.
 
-## GitHub Issues Quick Reference
+## Issues
 
-Use the `gh` CLI for issue operations:
-
-```bash
-# Find work
-gh issue list                          # List open issues
-gh issue list --assignee @me           # Issues assigned to you
-gh issue list --label bug              # Filter by label
-gh issue view <number>                 # View issue details
-
-# Create issues
-gh issue create --title "Title" --body "Description"
-gh issue create --title "Title" --label bug --label P1
-
-# Update issues
-gh issue edit <number> --add-label "in-progress"
-gh issue close <number> --comment "Done in commit abc123"
-
-# Link issues to PRs
-# Reference in commit: "Fix auth bug (#42)"
-# Reference in PR body: "Closes #42" or "Fixes #42"
-```
-
-### Issue Labels
-
-| Label | Use for |
-|-------|---------|
-| `bug` | Something broken |
-| `enhancement` | New functionality |
-| `documentation` | Docs improvements |
-| `P0`-`P3` | Priority (0=critical, 3=low) |
+Issue commands, the labels that exist, and where rulings go are in
+`docs/agents/issue-tracker.md`. Reference the owning issue in commits and PR bodies
+("Fixes #42").
 
 ## Session Completion
 
-**When ending a work session**, complete ALL steps below:
+Work isn't finished until it is pushed, because unpushed commits are stranded on one machine. When ending a work session:
 
-1. **File issues for remaining work** — Create GitHub issues for anything that needs follow-up:
-   ```bash
-   gh issue create --title "Follow-up: <description>" --body "Context from this session"
-   ```
-
-2. **Run quality gates** (if code changed):
+1. File issues for anything that needs follow-up (see `docs/agents/issue-tracker.md`).
+2. If code changed, run the quality gates:
    ```bash
    uv run pytest --cov=src/forkhub -m "not integration and not slow"
    uv run ruff check src/ tests/
    uv run ruff format --check src/ tests/
    ```
-
-3. **Push to remote** — This is mandatory:
-   ```bash
-   git pull --rebase
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-
-4. **Hand off** — Provide context for next session
-
-**Critical rules:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing — that leaves work stranded locally
-- If push fails, resolve and retry until it succeeds
+3. Push: `git pull --rebase`, then `git push`; `git status` should show the branch up to date with origin. If the push fails, resolve the cause and retry.
+4. Hand off: a short note of what changed and what is left.
 
 ## Non-Interactive Shell Commands
 
-**ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.
+Use non-interactive flags with file operations, because a confirmation prompt hangs the session.
 
 Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
 

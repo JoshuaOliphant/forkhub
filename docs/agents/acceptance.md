@@ -1,13 +1,15 @@
 # Acceptance-test cache
 
-Cache refreshed: 2026-11-10T17:36:42Z
+Cache refreshed: 2026-12-22T05:52:28Z
 
 This committed bulk cache retains mappings for open and closed issues. Add new
 issue rows without deleting earlier rows. When a later issue replaces a criterion,
-replace its Test cell with `superseded by #N`. Publish the matching table on its
-issue with marker `<!-- forkhub-acceptance -->`; refresh this timestamp whenever
-that table changes. The verification command reads remote issue comments in one
-paginated request and warns if a marked table was edited after this cache.
+replace its Test cell with `superseded by OLI-N` (older rows say `superseded by #N`).
+Publish the matching table on its issue with marker `<!-- forkhub-acceptance -->`;
+refresh this timestamp whenever that table changes. The verification command warns
+if a marked table was edited after this cache: it reads GitHub issue comments in one
+paginated request (tables from before the move to Linear) and Linear comments from
+the `--linear-snapshot` file described in [issue-tracker.md](issue-tracker.md).
 
 The identifiers below normalize the prose requirements of #35; they do not claim
 that the source issue originally used numbered acceptance criteria.
@@ -28,6 +30,11 @@ that the source issue originally used numbered acceptance criteria.
 | #35 | AC-6 | tests/test_web_app.py::test_signal_evidence_inspection_and_immutable_links[partial] |
 | #35 | AC-6 | tests/test_mcp_preview_queries.py::test_signal_evidence_and_cache_freshness_are_separate[d1-inaccessible-None-stale-verified] |
 | #35 | AC-7 | tests/test_signal_provenance_acceptance.py::test_real_commit_signal_matches_website_export_and_authenticated_mcp |
+| OLI-625 | AC-1 | tests/test_verify.py::test_linear_snapshot_freshness_is_advisory[stale] |
+| OLI-625 | AC-2 | tests/test_verify.py::test_linear_snapshot_freshness_is_advisory[none] |
+| OLI-625 | AC-2 | tests/test_verify.py::test_linear_snapshot_freshness_is_advisory[invalid] |
+| OLI-625 | AC-3 | tests/test_verify.py::test_acceptance_retires_rows_superseded_by_linear_issue |
+| OLI-625 | AC-4 | tests/test_verify.py::test_remote_freshness_is_advisory_and_reports_unknown_state[stale] |
 
 AC-1 records source identity, immutable commits and relevant changes at creation.
 AC-2 persists and exports evidence while leaving legacy signals unverified.
