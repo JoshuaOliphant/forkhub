@@ -211,6 +211,6 @@ async def test_worker_rejects_missing_identity_and_unapproved_host_or_origin(
         ).status_code == 403
     warnings = [record.message for record in caplog.records if record.levelno >= 30]
     assert warnings == [
-        "Invalid Host header: preview.workers.dev",
-        "Invalid Origin header: https://untrusted.example",
+        "Invalid Host header: 'preview.workers.dev'",
+        "Invalid Origin header: 'https://untrusted.example'",
     ]
