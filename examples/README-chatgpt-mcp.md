@@ -62,9 +62,11 @@ For a real repository, populate the cache from the existing library API:
 import asyncio
 from forkhub import ForkHub
 
+
 async def main():
     async with ForkHub(auto_analyze=False) as hub:
         await hub.discover_relationships("your-github-username", "owner/repo")
+
 
 asyncio.run(main())
 ```
