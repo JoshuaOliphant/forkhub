@@ -7,6 +7,9 @@
   "devDependencies": {
     "wrangler": "4.177.0"
   },
+  "overrides": {
+    "ws": "8.23.4"
+  },
   "allowScripts": {
     "esbuild@0.28.2": true,
     "workerd@1.20261217.1": true,
