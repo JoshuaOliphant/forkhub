@@ -40,8 +40,8 @@ embedding and analysis stack. `deploy/cloudflare/library/pyproject.toml`
 builds a pure-Python wheel directly from the canonical `src/forkhub` source.
 It does not maintain copied library files. Keep the complete repository
 checkout: copying only `deploy/cloudflare` omits the wheel's source inputs.
-Install Node.js 22 or later and `uv` before running the project. The checked-in
-Node lockfile pins Wrangler 4.158.0; use `npm ci` to install that version.
+Install Node.js 22.19 or later and `uv` before running the project. The checked-in
+Node lockfile pins Wrangler 4.177.0; use `npm ci` to install that version.
 
 From the repository root:
 
